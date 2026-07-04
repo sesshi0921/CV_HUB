@@ -3,6 +3,7 @@
 #include <chrono>
 #include <filesystem>
 #include <functional>
+#include <iostream>
 #include <memory>
 #include <mutex>
 #include <opencv2/core.hpp>
@@ -224,15 +225,11 @@ struct SaverState {
 // ---------------------------------------------------------------------------
 
 void registerCommonPlugin(ServiceContainer& services) {
-    auto imageFileState = std::make_shared<ImageFileState>();
-    auto videoFileState = std::make_shared<VideoFileState>();
-    auto cameraState = std::make_shared<CameraState>();
-    auto saverState = std::make_shared<SaverState>();
-
     std::unordered_map<std::string, FactoryFn> kRegistry = {
         // ---- stateful sources (lambda captures shared state) ----
         {"common.image_file_source",
-         [imageFileState](NodeDescriptor d) {
+         [](NodeDescriptor d) {
+             auto imageFileState = std::make_shared<ImageFileState>();
              return std::make_shared<GenericNodeFactory>(
                  std::move(d), [imageFileState](NodeExecutionContext& ctx) {
                      const auto path = parameterAs<std::string>(ctx.parameters, "path", "");
@@ -264,15 +261,18 @@ void registerCommonPlugin(ServiceContainer& services) {
                  });
          }},
         {"common.video_file_source",
-         [videoFileState](NodeDescriptor d) {
+         [](NodeDescriptor d) {
+             auto videoFileState = std::make_shared<VideoFileState>();
              return std::make_shared<GenericNodeFactory>(
                  std::move(d), [videoFileState](NodeExecutionContext& ctx) {
                      const auto path = parameterAs<std::string>(ctx.parameters, "path", "");
                      std::lock_guard lock(videoFileState->mu);
                      if (path != videoFileState->lastPath) {
+                         std::cerr << "[common.video_file_source] opening: " << path << "\n";
                          videoFileState->cap.open(path);
                          if (!videoFileState->cap.isOpened())
                              throw std::runtime_error("video_file_source: failed to open: " + path);
+                         std::cerr << "[common.video_file_source] opened: " << path << "\n";
                          videoFileState->lastPath = path;
                      }
                      cv::Mat frame;
@@ -286,27 +286,33 @@ void registerCommonPlugin(ServiceContainer& services) {
                  });
          }},
         {"common.camera_source",
-         [cameraState](NodeDescriptor d) {
+         [](NodeDescriptor d) {
+             auto cameraState = std::make_shared<CameraState>();
              return std::make_shared<GenericNodeFactory>(
                  std::move(d), [cameraState](NodeExecutionContext& ctx) {
                      const int device = parameterAs<int>(ctx.parameters, "device", 0);
                      std::lock_guard lock(cameraState->mu);
                      if (device != cameraState->lastDevice) {
+                         std::cerr << "[common.camera_source] opening device: " << device << "\n";
                          cameraState->cap.open(device);
                          if (!cameraState->cap.isOpened())
                              throw std::runtime_error("camera_source: failed to open device: " +
                                                       std::to_string(device));
+                         std::cerr << "[common.camera_source] opened device: " << device << "\n";
                          cameraState->lastDevice = device;
                      }
                      cv::Mat frame;
                      if (!cameraState->cap.read(frame))
                          throw std::runtime_error("camera_source: failed to read from device: " +
                                                   std::to_string(device));
+                     std::cerr << "[common.camera_source] read frame: " << frame.cols << "x"
+                               << frame.rows << " channels=" << frame.channels() << "\n";
                      ctx.outputs["image"] = matToImage(frame, PixelFormat::BGR8);
                  });
          }},
         {"common.image_saver",
-         [saverState](NodeDescriptor d) {
+         [](NodeDescriptor d) {
+             auto saverState = std::make_shared<SaverState>();
              return std::make_shared<GenericNodeFactory>(
                  std::move(d), [saverState](NodeExecutionContext& ctx) {
                      const auto it = ctx.inputs.find("image");

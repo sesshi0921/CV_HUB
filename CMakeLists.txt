@@ -225,6 +225,7 @@ if(CVHUB_BUILD_GUI)
                 MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
                 MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
                 MACOSX_BUNDLE_ICON_FILE app_icon.icns
+                MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/apps/cvhub_gui/resources/Info.plist.in"
             )
         endif()
         add_custom_command(TARGET cvhub_gui PRE_BUILD

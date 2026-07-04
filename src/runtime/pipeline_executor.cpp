@@ -6,6 +6,7 @@
 #include <mutex>
 #include <queue>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 #include <unordered_set>
 
@@ -44,6 +45,11 @@ PipelineRunResult PipelineExecutor::run(const PipelineGraph& graph) {
     PipelineRunResult result;
 
     try {
+        {
+            std::ostringstream oss;
+            oss << "Run begin: nodes=" << graph.nodes.size() << ", edges=" << graph.edges.size();
+            log.info(oss.str());
+        }
         const auto nodeIndex = indexNodes(graph);
         std::map<NodeInstanceId, NodeDescriptor> descriptors;
         for (const auto& [instanceId, node] : nodeIndex) {
@@ -135,7 +141,9 @@ PipelineRunResult PipelineExecutor::run(const PipelineGraph& graph) {
                         }
                     }
 
+                    log.info("Executing node: " + instanceId + " (" + graphNode.nodeId + ")");
                     node->execute(context);
+                    log.info("Executed node: " + instanceId);
 
                     std::unordered_map<PortId, ValuePtr> nodeOutputs;
                     for (auto& [portId, value] : context.outputs) {
