@@ -38,6 +38,14 @@ inline std::shared_ptr<ImageValue> matToImage(cv::Mat mat, PixelFormat fmt) {
                                         static_cast<int>(mat.step), fmt, copyBytes(mat));
 }
 
+inline PixelFormat pixelFormatFromMat(const cv::Mat& mat, PixelFormat fallback) {
+    if (mat.channels() == 1)
+        return PixelFormat::Gray8;
+    if (mat.channels() == 3)
+        return fallback == PixelFormat::RGB8 ? PixelFormat::RGB8 : PixelFormat::BGR8;
+    return fallback;
+}
+
 inline cv::Mat toGray(const cv::Mat& src, PixelFormat fmt) {
     if (fmt == PixelFormat::Gray8)
         return src;

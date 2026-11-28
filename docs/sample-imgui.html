@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dear ImGui Sample | CV_HUB</title>
+  <link rel="icon" href="assets/favicon.ico" sizes="any" />
+  <link rel="icon" href="assets/favicon.png" type="image/png" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body class="docs-node imgui-doc-page">
+  <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+  <div id="imgui-status">Loading Dear ImGui WebAssembly...</div>
+  <script>
+    var Module = {
+      canvas: document.getElementById('canvas'),
+      print: function (text) { console.log(text); },
+      printErr: function (text) { console.error(text); },
+      setStatus: function (text) {
+        var el = document.getElementById('imgui-status');
+        if (el) el.textContent = text || '';
+      },
+      monitorRunDependencies: function (left) {
+        var el = document.getElementById('imgui-status');
+        if (el) el.textContent = left ? 'Loading Dear ImGui WebAssembly...' : '';
+      }
+    };
+    window.addEventListener('load', function () {
+      Module.canvas.focus();
+    });
+  </script>
+  <script src="assets/imgui-sample/cvhub_imgui_sample.js"></script>
+  <script src="assets/locale.js"></script>
+</body>
+</html>

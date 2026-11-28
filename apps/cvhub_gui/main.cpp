@@ -79,30 +79,54 @@ struct PipelineWorker {
     std::atomic<bool> active{false};
 
     void start(std::shared_ptr<cvhub::IPipelineExecutor> exec, cvhub::PipelineGraph initial) {
-        active = true;
+        std::cerr << "[gui.worker] start requested: nodes=" << initial.nodes.size()
+                  << ", edges=" << initial.edges.size() << "\n";
+        stop();
+        {
+            std::lock_guard lk(resultMtx);
+            hasResult = false;
+        }
         {
             std::lock_guard lk(graphMtx);
             pendingGraph = std::move(initial);
             graphDirty = true;
         }
+        active = true;
         thread = std::thread([this, exec = std::move(exec)]() {
             cvhub::PipelineGraph graph;
+            std::cerr << "[gui.worker] thread started\n";
             while (active) {
                 {
                     std::unique_lock lk(graphMtx);
                     graphCv.wait(lk, [this] { return graphDirty || !active; });
-                    if (!active)
+                    if (!active) {
                         break;
+                    }
                     graph = pendingGraph;
                     graphDirty = false;
                 }
+
                 while (active) {
                     {
                         std::lock_guard lk(graphMtx);
-                        if (graphDirty)
+                        if (graphDirty) {
                             break;
+                        }
                     }
-                    auto result = exec->run(graph);
+
+                    cvhub::PipelineRunResult result;
+                    try {
+                        std::cerr << "[gui.worker] run begin\n";
+                        result = exec->run(graph);
+                        std::cerr << "[gui.worker] run end: ok=" << result.ok
+                                  << ", message=" << result.message << "\n";
+                    } catch (const std::exception& ex) {
+                        result.ok = false;
+                        result.message = ex.what();
+                    } catch (...) {
+                        result.ok = false;
+                        result.message = "Pipeline failed with an unknown error";
+                    }
                     {
                         std::lock_guard lk(resultMtx);
                         latestResult = std::move(result);
@@ -110,14 +134,20 @@ struct PipelineWorker {
                     }
                 }
             }
+            std::cerr << "[gui.worker] thread stopped\n";
         });
+        graphCv.notify_one();
     }
 
     void stop() {
+        if (thread.joinable()) {
+            std::cerr << "[gui.worker] stop requested\n";
+        }
         active = false;
         graphCv.notify_all();
-        if (thread.joinable())
+        if (thread.joinable()) {
             thread.join();
+        }
     }
 
     void updateGraph(cvhub::PipelineGraph g) {
@@ -131,14 +161,14 @@ struct PipelineWorker {
 
     bool poll(cvhub::PipelineRunResult& out) {
         std::lock_guard lk(resultMtx);
-        if (!hasResult)
+        if (!hasResult) {
             return false;
+        }
         out = std::move(latestResult);
         hasResult = false;
         return true;
     }
 };
-
 struct GuiNodeState {
     cvhub::GraphNode node;
     cvhub::NodeDescriptor descriptor;
@@ -839,8 +869,9 @@ void renderGraph(GuiGraphState& state, float reserveRight,
         }
     }
 
-    // Handle node deletion (Delete / Backspace)
-    if (ImGui::IsKeyPressed(ImGuiKey_Delete) || ImGui::IsKeyPressed(ImGuiKey_Backspace)) {
+    // Handle node deletion (Ctrl+Delete / Cmd+Delete)
+    const ImGuiIO& io = ImGui::GetIO();
+    if (ImGui::IsKeyPressed(ImGuiKey_Delete) && (io.KeyCtrl || io.KeySuper)) {
         const int numSelected = ImNodes::NumSelectedNodes();
         if (numSelected > 0) {
             std::vector<int> selectedIds(static_cast<std::size_t>(numSelected));
@@ -1016,7 +1047,9 @@ int main() try {
     ImGui_ImplGlfw_InitForOpenGL(window, true);
     ImGui_ImplOpenGL3_Init("#version 150");
 
-    auto services = cvhub::app::createApplication({.logFile = "cvhub-gui.log", .workerCount = 4});
+    const std::string logFile = "/tmp/cvhub-gui.log";
+    std::cerr << "[gui] logging to " << logFile << "\n";
+    auto services = cvhub::app::createApplication({.logFile = logFile, .workerCount = 4});
     auto nodes = services->nodeCatalog()->list();
     GuiGraphState graphState;
     if (std::filesystem::exists("default.json")) {
@@ -1034,7 +1067,7 @@ int main() try {
     bool openLoadModal = false;
     static char savePathBuf[512] = "graph.json";
     static char loadPathBuf[512] = "graph.json";
-    std::vector<std::string> logLines = {"Ready"};
+    std::vector<std::string> logLines = {"Ready", "Logging to /tmp/cvhub-gui.log"};
     std::unordered_map<std::string, NodePreviewTexture> previews;
     bool autoRun = false;
     int maxFps = 60;
@@ -1045,13 +1078,15 @@ int main() try {
         const auto frameStart = std::chrono::steady_clock::now();
         glfwPollEvents();
 
-        // Poll pipeline results produced by the worker thread (non-blocking)
+        // Poll pipeline results produced by the worker thread (non-blocking).
         if (autoRun) {
             cvhub::PipelineRunResult result;
             if (worker.poll(result)) {
                 status = result.ok ? result.message : "Error: " + result.message;
-                if (result.ok)
+                logLines.push_back(status);
+                if (result.ok) {
                     uploadNodePreviews(result, previews);
+                }
             }
         }
 
@@ -1068,11 +1103,20 @@ int main() try {
                 }
             } else {
                 if (ImGui::Button("Run")) {
-                    autoRun = true;
-                    for (auto& n : graphState.nodes)
+                    for (auto& n : graphState.nodes) {
                         n.running = true;
-                    worker.start(services->pipelineExecutor(), buildPipelineGraph(graphState));
-                    logLines.push_back("Run started.");
+                    }
+                    auto graph = buildPipelineGraph(graphState);
+                    if (graph.nodes.empty()) {
+                        status = "No runnable nodes.";
+                        logLines.push_back(status);
+                    } else {
+                        autoRun = true;
+                        logLines.push_back(
+                            "Run started: nodes=" + std::to_string(graph.nodes.size()) +
+                            ", edges=" + std::to_string(graph.edges.size()));
+                        worker.start(services->pipelineExecutor(), std::move(graph));
+                    }
                 }
             }
             ImGui::Separator();
