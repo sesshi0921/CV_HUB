@@ -353,7 +353,7 @@ def generate(functions: list[dict], header_includes: list[str]) -> str:
 {body_lines}
           cv::Mat dst;
           cv::{name}({args_str});
-          return matToImage(dst, fmt);
+          return matToImage(dst, pixelFormatFromMat(dst, fmt));
         }}
       );
     }}}},""")

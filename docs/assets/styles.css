@@ -349,3 +349,48 @@ body.docs-node .card {
 .github-link:hover {
   color: #fff;
 }
+
+.sample-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-weight: 800;
+}
+.sample-link span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 1;
+}
+.sample-link:hover { color: #fff; }
+.sample-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 18px 0;
+}
+.imgui-doc-page {
+  margin: 0;
+  background: #202124;
+  overflow: hidden;
+}
+#canvas {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  outline: none;
+}
+#imgui-status {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  color: var(--muted);
+  font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  pointer-events: none;
+}

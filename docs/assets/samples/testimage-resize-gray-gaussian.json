@@ -1,0 +1,57 @@
+{
+  "nodes": [
+    {
+      "instanceId": "source",
+      "nodeId": "common.test_image",
+      "x": 40.0,
+      "y": 80.0,
+      "running": true,
+      "parameters": {
+        "width": { "t": "i", "v": 640 },
+        "height": { "t": "i", "v": 360 }
+      }
+    },
+    {
+      "instanceId": "resize",
+      "nodeId": "opencv.resize",
+      "x": 320.0,
+      "y": 80.0,
+      "running": true,
+      "parameters": {
+        "dsize": { "t": "i", "v": 0 },
+        "fx": { "t": "d", "v": 0.5 },
+        "fy": { "t": "d", "v": 0.5 },
+        "interpolation": { "t": "i", "v": 1 }
+      }
+    },
+    {
+      "instanceId": "gray",
+      "nodeId": "opencv.cvt_color",
+      "x": 600.0,
+      "y": 80.0,
+      "running": true,
+      "parameters": {
+        "code": { "t": "i", "v": 6 },
+        "dstCn": { "t": "i", "v": 0 }
+      }
+    },
+    {
+      "instanceId": "blur",
+      "nodeId": "opencv.gaussian_blur",
+      "x": 880.0,
+      "y": 80.0,
+      "running": true,
+      "parameters": {
+        "ksize": { "t": "i", "v": 9 },
+        "sigmaX": { "t": "d", "v": 0.0 },
+        "sigmaY": { "t": "d", "v": 0.0 },
+        "borderType": { "t": "i", "v": 0 }
+      }
+    }
+  ],
+  "edges": [
+    { "fromNode": "source", "fromPort": "image", "toNode": "resize", "toPort": "image" },
+    { "fromNode": "resize", "fromPort": "image", "toNode": "gray", "toPort": "image" },
+    { "fromNode": "gray", "fromPort": "image", "toNode": "blur", "toPort": "image" }
+  ]
+}
